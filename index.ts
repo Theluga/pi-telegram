@@ -296,6 +296,7 @@ export default function (pi: ExtensionAPI) {
 	let setupInProgress = false;
 	let previewState: TelegramPreviewState | undefined;
 	let draftSupport: "unknown" | "supported" | "unsupported" = "unknown";
+	let previewFlushInFlight = false;
 	let nextDraftId = 0;
 	const mediaGroups = new Map<string, TelegramMediaGroupState>();
 
@@ -448,36 +449,45 @@ export default function (pi: ExtensionAPI) {
 
 	async function flushPreview(chatId: number): Promise<void> {
 		const state = previewState;
-		if (!state) return;
-		state.flushTimer = undefined;
-		const text = state.pendingText.trim();
-		if (!text || text === state.lastSentText) return;
-		const truncated = text.length > MAX_MESSAGE_LENGTH ? text.slice(0, MAX_MESSAGE_LENGTH) : text;
+		if (!state || previewFlushInFlight) return;
+		previewFlushInFlight = true;
+		try {
+			state.flushTimer = undefined;
+			const text = state.pendingText.trim();
+			if (!text || text === state.lastSentText) return;
+			const truncated = text.length > MAX_MESSAGE_LENGTH ? text.slice(0, MAX_MESSAGE_LENGTH) : text;
 
-		if (draftSupport !== "unsupported") {
-			const draftId = state.draftId ?? allocateDraftId();
-			state.draftId = draftId;
-			try {
-				await callTelegram("sendMessageDraft", { chat_id: chatId, draft_id: draftId, text: truncated });
-				draftSupport = "supported";
-				state.mode = "draft";
+			if (draftSupport !== "unsupported") {
+				const draftId = state.draftId ?? allocateDraftId();
+				state.draftId = draftId;
+				try {
+					await callTelegram("sendMessageDraft", { chat_id: chatId, draft_id: draftId, text: truncated });
+					draftSupport = "supported";
+					state.mode = "draft";
+					state.lastSentText = truncated;
+					return;
+				} catch {
+					draftSupport = "unsupported";
+				}
+			}
+
+			if (state.messageId === undefined) {
+				const sent = await callTelegram<TelegramSentMessage>("sendMessage", { chat_id: chatId, text: truncated });
+				state.messageId = sent.message_id;
+				state.mode = "message";
 				state.lastSentText = truncated;
 				return;
-			} catch {
-				draftSupport = "unsupported";
 			}
-		}
-
-		if (state.messageId === undefined) {
-			const sent = await callTelegram<TelegramSentMessage>("sendMessage", { chat_id: chatId, text: truncated });
-			state.messageId = sent.message_id;
+			await callTelegram("editMessageText", { chat_id: chatId, message_id: state.messageId, text: truncated });
 			state.mode = "message";
 			state.lastSentText = truncated;
-			return;
+		} catch {
+			// Streaming is best-effort: a failed flush must never crash the session.
+		} finally {
+			previewFlushInFlight = false;
+			const pending = state.pendingText.trim();
+			if (pending && pending !== state.lastSentText) schedulePreviewFlush(chatId);
 		}
-		await callTelegram("editMessageText", { chat_id: chatId, message_id: state.messageId, text: truncated });
-		state.mode = "message";
-		state.lastSentText = truncated;
 	}
 
 	function schedulePreviewFlush(chatId: number): void {
