@@ -1,3 +1,11 @@
+## This Fork changes
+
+This fork tweaks the bridge for a smoother experience:
+
+- **Stream stability** — `flushPreview` is guarded against concurrent flushes (`previewFlushInFlight`), which fixes duplicate sends and the `message is not modified` crash; a failed flush is now best-effort and never crashes the session.
+- **No empty draft** — the end-of-turn empty-text draft clear is dropped (some clients render it as an empty bubble); the draft times out naturally instead.
+- **Steer while busy** — messages sent mid-turn are steered into the running turn (`deliverAs: "steer"`) instead of queued, so you no longer wait for `agent_end`.
+
 # pi-telegram
 
 ![pi-telegram screenshot](screenshot.png)
