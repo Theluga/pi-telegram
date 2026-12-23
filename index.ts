@@ -1130,7 +1130,6 @@ export default function (pi: ExtensionAPI) {
 
 		if (queuedTelegramTurns.length > 0 && !preserveQueuedTurnsAsHistory) {
 			const nextTurn = queuedTelegramTurns[0];
-			startTypingLoop(ctx, nextTurn.chatId);
 			updateStatus(ctx);
 			pi.sendUserMessage(nextTurn.content);
 		}
