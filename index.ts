@@ -840,11 +840,16 @@ export default function (pi: ExtensionAPI) {
 		const historyTurns = preserveQueuedTurnsAsHistory ? queuedTelegramTurns.splice(0) : [];
 		preserveQueuedTurnsAsHistory = false;
 		const turn = await createTelegramTurn(messages, historyTurns);
-		queuedTelegramTurns.push(turn);
 		if (ctx.isIdle()) {
+			queuedTelegramTurns.push(turn);
 			startTypingLoop(ctx, turn.chatId);
 			updateStatus(ctx);
 			pi.sendUserMessage(turn.content);
+		} else {
+			// Busy: steer into the current turn instead of waiting for agent_end.
+			startTypingLoop(ctx, turn.chatId);
+			pi.sendUserMessage(turn.content, { deliverAs: "steer" });
+			updateStatus(ctx);
 		}
 	}
 
