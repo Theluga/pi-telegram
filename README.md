@@ -5,6 +5,7 @@ This fork tweaks the bridge for a smoother experience:
 - **Stream stability** — `flushPreview` is guarded against concurrent flushes (`previewFlushInFlight`), which fixes duplicate sends and the `message is not modified` crash; a failed flush is now best-effort and never crashes the session.
 - **No empty draft** — the end-of-turn empty-text draft clear is dropped (some clients render it as an empty bubble); the draft times out naturally instead.
 - **Steer while busy** — messages sent mid-turn are steered into the running turn (`deliverAs: "steer"`) instead of queued, so you no longer wait for `agent_end`.
+- **Autoconnect** when starting pi.
 
 # pi-telegram
 
@@ -55,7 +56,7 @@ The extension stores config in:
 
 ## Connect a pi session
 
-The Telegram bridge is session-local. Connect it only in the pi session that should own the bot:
+The Telegram bridge is session-local and auto-connects on session start once configured. Connect it only in the pi session that should own the bot:
 
 ```bash
 /telegram-connect

@@ -1031,6 +1031,7 @@ export default function (pi: ExtensionAPI) {
 	pi.on("session_start", async (_event, ctx) => {
 		config = await readConfig();
 		await mkdir(TEMP_DIR, { recursive: true });
+		await startPolling(ctx);
 		updateStatus(ctx);
 	});
 
